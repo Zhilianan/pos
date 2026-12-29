@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#37474f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>POS 結帳系統</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="brand">POS 結帳系統</div>
+    <div class="spacer"></div>
+    <button class="chip" id="backup-chip" data-nav="backup" hidden></button>
+    <button class="tbtn" data-nav="day">日報表</button>
+    <button class="tbtn" data-nav="month">月報表</button>
+    <button class="tbtn" data-nav="admin">後台</button>
+    <button class="tbtn" data-nav="calc">計算機</button>
+    <button class="tbtn" data-nav="backup">備份</button>
+    <button class="tbtn dark" data-nav="lock">鎖定</button>
+    <span id="clock" class="clock"></span>
+  </header>
+
+  <section class="catalog">
+    <div id="cats" class="cats"></div>
+    <div id="products" class="products"></div>
+  </section>
+
+  <aside class="cart">
+    <div class="cart-title">購物車</div>
+    <div id="cart-list" class="cart-list"></div>
+    <div class="cart-foot">
+      <div class="cart-total"><span>總計</span><b id="cart-total">$0</b></div>
+      <div class="cart-btns">
+        <button class="btn gray" id="btn-clear">清空</button>
+        <button class="btn orange big" id="btn-checkout">結帳</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="modals"></div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
