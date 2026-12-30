@@ -401,9 +401,21 @@ async function refreshChip() {
   chip.textContent = `未備份 ${n} 筆`;
   chip.className = 'chip' + (b.date === ymd(new Date()) ? ' ok' : '');
 }
+/** 備份：share=true 用系統分享（Drive、Line…），否則下載檔案。成功回傳 true */
+async function runBackup(share) {
+  const data = await buildBackup(), name = `pos-backup-${ymd(new Date())}.json`;
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  if (share) {
+    try { await navigator.share({ files: [new File([blob], name, { type: 'application/json' })], title: name }); }
+    catch (e) { if (e.name !== 'AbortError') toast('分享失敗，請改用「下載備份檔」'); return false; }
+  } else saveFile(name, blob);
+  await markBackedUp(data); toast('已備份'); return true;
+}
+const canShareFiles = () => !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] }));
+
 async function openBackup() {
   const b = (await getMeta('backup')) || null;
-  const canShare = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] }));
+  const canShare = canShareFiles();
   modal(() => `${head('備份與還原')}<div class="mbody">
     <p class="hint">資料只存在這台裝置。請每天關店前備份一次，並存到雲端或其他裝置。</p>
     <p>上次備份：<b>${b ? esc(b.date) : '尚未備份'}</b></p>
@@ -415,13 +427,7 @@ async function openBackup() {
     async (a, d, api) => {
       if (a === 'close') return api.close();
       if (a === 'download' || a === 'share') {
-        const data = await buildBackup(), name = `pos-backup-${ymd(new Date())}.json`;
-        const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-        if (a === 'share') {
-          try { await navigator.share({ files: [new File([blob], name, { type: 'application/json' })], title: name }); }
-          catch (e) { if (e.name !== 'AbortError') toast('分享失敗，請改用「下載備份檔」'); return; }
-        } else saveFile(name, blob);
-        await markBackedUp(data); toast('已備份'); api.close();
+        if (await runBackup(a === 'share')) api.close();
       } else if (a === 'restore') {
         if (!await askPin('還原需要 PIN')) return;
         $('#restore-file', api.box).click();
@@ -490,6 +496,36 @@ function productForm(p, done) {
     });
 }
 
+/* ---------- 退出 ---------- */
+async function exitApp() {
+  const txs = await all('transactions'), b = (await getMeta('backup')) || { date: '', maxId: 0 };
+  const n = txs.filter(t => t.id > b.maxId).length, canShare = canShareFiles();
+  modal(() => `${head('退出 POS')}<div class="mbody">
+      <p style="font-size:22px;margin:0 0 8px">退出前要先備份嗎？</p>
+      <p class="hint">上次備份：<b>${b.date ? esc(b.date) : '尚未備份'}</b>　未備份交易：<b style="color:${n ? 'var(--red)' : 'var(--green)'}">${n} 筆</b></p>
+      ${cart.length ? '<p style="color:var(--red)">⚠ 購物車還有商品，退出後會清空。</p>' : ''}
+      <button class="btn green big" style="width:100%;margin:8px 0" data-act="backup">${canShare ? '備份（分享／存到雲端）後退出' : '下載備份檔後退出'}</button>
+      ${canShare ? '<button class="btn blue" style="width:100%;margin-bottom:8px" data-act="backup-dl">下載備份檔後退出</button>' : ''}
+      <button class="btn gray" style="width:100%" data-act="skip">不備份，直接退出</button></div>
+      <div class="mfoot"><button class="btn gray" data-act="close">取消，繼續使用</button></div>`,
+    async (a, d, api) => {
+      if (a === 'close') return api.close();
+      if (a === 'backup' || a === 'backup-dl') {
+        if (!await runBackup(a === 'backup' && canShare)) return;   // 備份失敗或取消 → 留在這裡
+      } else if (a !== 'skip') return;
+      api.close(); leaveApp();
+    }, { cls: 'pin' });
+}
+function leaveApp() {
+  cart = []; renderCart(); $('#app').hidden = true;
+  modal(() => `${head('已退出 POS', false)}<div class="mbody" style="text-align:center">
+      <p style="font-size:20px">已登出並鎖定，可以關閉這個 App 了。</p>
+      <p class="hint">Android：從螢幕底部上滑，或按「最近使用」後將此 App 滑掉。<br>iPad：從螢幕底部上滑到中間，再將此 App 往上滑掉。</p></div>
+      <div class="mfoot"><button class="btn green big" data-act="again">重新進入</button></div>`,
+    (a, d, api) => { if (a === 'again') { api.close(); unlock(); } }, { cls: 'pin' });
+  try { window.close(); } catch { /* 瀏覽器通常不允許，無妨 */ }
+}
+
 /* ---------- 啟動 ---------- */
 function tickClock() { $('#clock').textContent = ymd(new Date()) + ' ' + hms(new Date()); }
 
@@ -517,7 +553,7 @@ async function boot() {
   $('#btn-checkout').addEventListener('click', openCheckout);
   $('.topbar').addEventListener('click', e => {
     const b = e.target.closest('[data-nav]'); if (!b) return;
-    ({ day: () => openReport('day'), month: () => openReport('month'), admin: openAdmin, calc: openCalc, backup: openBackup, lock: unlock })[b.dataset.nav]();
+    ({ day: () => openReport('day'), month: () => openReport('month'), admin: openAdmin, calc: openCalc, backup: openBackup, lock: unlock, exit: exitApp })[b.dataset.nav]();
   });
   window.addEventListener('beforeunload', e => { if (cart.length) { e.preventDefault(); e.returnValue = ''; } });
 

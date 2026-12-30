@@ -23,6 +23,7 @@ button:disabled{opacity:.4;pointer-events:none}
 .spacer{flex:1}
 .tbtn{background:#546e7a;color:#fff;padding:8px 14px;min-height:46px;white-space:nowrap}
 .tbtn.dark{background:#263238}
+.tbtn.red{background:#c62828}
 .clock{font-variant-numeric:tabular-nums;font-size:16px;opacity:.9;white-space:nowrap;margin-left:6px}
 .chip{background:#ffcc80;color:#4e342e;font-weight:600;padding:8px 12px;min-height:46px;white-space:nowrap}
 .chip.ok{background:#c8e6c9;color:#1b5e20}
